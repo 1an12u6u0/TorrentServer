@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+    <title>TorrentServer</title>
+    <link rel="stylesheet" href="style.css"/>
+    <script type="module" src="app.js"></script>
+</head>
+
+<body>
+    <header class="topbar">
+        <h1>TorrentServer</h1>
+        
+        <form id="upload_form" class="upload_form">
+            <input type="file" name="file" accept=".torrent" required/>
+
+            <select name="save_path" id="save_path" aria-label="save_folder">
+
+            </select>
+
+            <button type="submit">Add torrent</button>
+        </form>
+    </header>
+
+    <section class="stats-bar" aria-label="statistics">
+        <div>Active: <strong id="stat-count">0</strong></div>
+        <div>Download: <strong id="stat-download">0</strong></div>
+        <div>Upload: <strong id="stat-upload">0</strong></div>
+    </section>
+
+    <main class="container">
+        <div id="torrent-list" class="torrent-list">
+            <p class="empty-state">No active torrents. Upload a .torrent</p>
+        </div>
+    </main>
+
+    <template id="torrent-row-template">
+        <article class="torrent-row" data-hash="" data-state="" data-finished="">
+            <div class="torrent-info">
+                <button type="button" class="torrent-name" data-action="details"></button>
+                <div class="torrent-data">
+                    <span class="state-label"></span>
+                    <span class="size_label"></span>
+                </div>
+            </div>
+
+            <div class="torrent-progress">
+                <progress value="0" max="100"></progress>
+                <span class="progress-text">0%</span>
+            </div>
+
+            <div class="torrent_speeds">
+                <span class="download-speed">0 kB/s</span>
+                <span class="upload-speed">0 kB/s</span>
+                <span class="eta-text">ETA: --</span>
+            </div>
+
+            <div class="torrent-actions">
+                <button type="button" data-action="toggle-pause">Pause</button>
+                <button type="button" data-action="recheck">Recheck</button>
+                <button type="button" data-action="reannounce">Reannounce</button>
+                <button type="button" data-action="delete">Delete</button>
+            </div>
+        </article>
+    </template>
+</body>
+</html>
