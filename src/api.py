@@ -1,4 +1,4 @@
-from fastapi import APIRouter,FastAPI,File,HTTPException,UploadFile,Form
+from fastapi import APIRouter,FastAPI,File,HTTPException,UploadFile,Form,WebSocket,WebSocketDisconnect
 from contextlib import asynccontextmanager
 from fastapi.staticfiles import StaticFiles
 from TorrentEngine import TorrentManager,TorrentSummary,TorrentDetails
@@ -72,9 +72,20 @@ class TorrentPatch(BaseModel):
 def get_save_paths():
     return list(save_paths.keys())
 
-@api.get("/torrents",response_model=list[TorrentSummary])
-def list_torrents():
-    return manager.get_all_summaries()
+# @api.get("/torrents",response_model=list[TorrentSummary])
+# def list_torrents():
+#     return manager.get_all_summaries()
+
+@api.websocket("/torrents")
+async def update_statuses(websocket: WebSocket):
+    await websocket.accept()
+    try:
+        while True:
+            summaries=[s.model_dump() for s in manager.get_all_summaries()]
+            await websocket.send_json(summaries)
+            await asyncio.sleep(1)
+    except WebSocketDisconnect:
+        pass
 
 @api.get("/torrents/{info_hash}",response_model=TorrentDetails)
 def get_torrent(info_hash: str):

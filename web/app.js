@@ -59,21 +59,21 @@ function format_state_label(torrent){
   return clean.charAt(0).toUpperCase()+clean.slice(1);
 }
 
-async function fetch_torrents(){
-  const res=await fetch(config.endpoints.list);
-  if(!res.ok) throw new Error(`GET ${config.endpoints.list} failed (${res.status})`);
-  return await res.json();
-}
+// async function fetch_torrents(){
+//   const res=await fetch(config.endpoints.list);
+//   if(!res.ok) throw new Error(`GET ${config.endpoints.list} failed (${res.status})`);
+//   return await res.json();
+// }
 
-async function refresh_ui() {
-  try{
-    const torrents=await fetch_torrents();
-    update_stats_bar(torrents);
-    render_torrent_list(torrents);
-  } catch(err){
-    console.error('Error syncing with FastAPI:', err);
-  }
-}
+// async function refresh_ui() {
+//   try{
+//     const torrents=await fetch_torrents();
+//     update_stats_bar(torrents);
+//     render_torrent_list(torrents);
+//   } catch(err){
+//     console.error('Error syncing with FastAPI:', err);
+//   }
+// }
 
 async function upload_torrent(file,save_path){
   const form_data=new FormData();
@@ -95,7 +95,7 @@ async function upload_torrent(file,save_path){
   }
 
   const result=await res.json();
-  await refresh_ui();
+  // await refresh_ui();
   return result;
 }
 
@@ -141,7 +141,7 @@ async function send_torrent_action(hash,action,is_paused){
     }
 
     if(!res.ok) throw new Error(`Action "${action}" failed (${res.status})`);
-    await refresh_ui();
+    // await refresh_ui();
 }
 
 async function put_save_folders(){
@@ -259,6 +259,23 @@ elements.torrent_list.addEventListener('click',async (e)=>{
   }
 });
 
+const ws_protocol=window.location.protocol === 'https:'? 'wss:':'ws:';
+const ws_url=`${ws_protocol}//${window.location.host}${config.endpoints.list}`;
+
+function connect_torrents_ws(){
+  const ws=new WebSocket(ws_url)
+
+  ws.onmessage=(event)=>{
+    const torrents=JSON.parse(event.data);
+    update_stats_bar(torrents);
+    render_torrent_list(torrents);
+  }
+
+  ws.onclose=()=>{
+    setTimeout(connect_torrents_ws,1000);
+  }
+}
+
 put_save_folders();
-refresh_ui();
-setInterval(refresh_ui,config.get_status_interval);
+connect_torrents_ws();
+// refresh_ui();
