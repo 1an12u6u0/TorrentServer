@@ -122,23 +122,14 @@ async function send_torrent_action(hash,action,is_paused){
     case 'details':{
       const res=await fetch(config.endpoints.details(hash));
       if(res.ok){
-        const details=await res.json();
-        const summary_text=[
-          `Name: ${details.name}`,
-            `Save Path: ${details.save_path}`,
-            `Downloaded: ${format_bytes(details.downloaded)} / ${format_bytes(details.total_size)}`,
-            `Uploaded: ${format_bytes(details.uploaded)}`,
-            `Seeds: ${details.seeds} | Peers: ${details.peers}`,
-            `Files (${details.files.length}):`,
-            ...details.files.map((f) => `  - ${f.path} (${f.progress}%)`)
-        ].join('\n');
-        alert(summary_text);
+        window.location.href=`details.html?hash=${encodeURIComponent(hash)}`;
+        return;
       }
       return;
     }
     default:
         return;
-    }
+  }
 
     if(!res.ok) throw new Error(`Action "${action}" failed (${res.status})`);
     // await refresh_ui();
