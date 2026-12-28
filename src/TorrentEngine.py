@@ -1,7 +1,6 @@
 import libtorrent as lt
 import time
 from pathlib import Path
-from typing import Dict,Optional
 from pydantic import BaseModel
 import threading
 import logging
@@ -65,8 +64,8 @@ class TorrentManager:
 
         default_data_dir=Path(__file__).resolve().parent.parent/"data"/"saves"
         self.state_dir=Path(self.check_dir(default_data_dir))
-
-        self.session_file=self.state_dir/"saves"/"session.state"
+        self.states_dir=Path(self.check_dir(self.state_dir/"states"))
+        self.session_file=self.states_dir/"session.state"
         self.session=lt.session({"listen_interfaces": listen_interfaces})
         
         if self.session_file.exists():
@@ -96,7 +95,7 @@ class TorrentManager:
                 handle=self.session.add_torrent(atp)
                 info_hash=str(handle.info_hashes().get_best())
                 self.torrents[info_hash]=handle
-                load+=1
+                loaded+=1
             except Exception as e:
                 logger.exception(f"Failed to load {resume_file.name}: {e}")
         logger.info(f"Loaded {loaded} torrent(s) from {self.state_dir}")
@@ -136,7 +135,7 @@ class TorrentManager:
             logger.warning(f"Not removed unknown torrent {info_hash}")
             return False
 
-        name=handle.name
+        name=handle.name()
         options=lt.options_t.delete_files if delete_files else 0
         self.session.remove_torrent(handle,options)
         del self.torrents[info_hash]
