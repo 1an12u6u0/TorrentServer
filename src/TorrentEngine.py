@@ -3,6 +3,26 @@ import time
 from pathlib import Path
 from typing import Dict,Optional
 from pydantic import BaseModel
+import threading
+import logging
+
+log_dir=Path(__file__).resolve().parent.parent/"data"/"logs"
+log_dir.mkdir(parents=True,exist_ok=True)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler(
+            log_dir/"server.log",
+            encoding="utf-8"
+        ),
+    ],
+)
+
+logger=logging.getLogger("TorrentEngine")
 
 class TorrentSummary(BaseModel):
     hash: str
@@ -40,9 +60,46 @@ class TorrentDetails(TorrentSummary):
 
 class TorrentManager:
     def __init__(self,listen_interfaces: str="0.0.0.0:5555",default_save_path: str="."):
-        self.session=lt.session({"listen_interfaces": listen_interfaces})
         self.default_save_path=self.check_dir(default_save_path)
+        self.save_lock=threading.Lock()
+
+        default_data_dir=Path(__file__).resolve().parent.parent/"data"/"saves"
+        self.state_dir=Path(self.check_dir(default_data_dir))
+
+        self.session_file=self.state_dir/"saves"/"session.state"
+        self.session=lt.session({"listen_interfaces": listen_interfaces})
+        
+        if self.session_file.exists():
+            try:
+                state=lt.bdecode(self.session_file.read_bytes())
+                if state:
+                    self.session.load_state(state)
+                    logger.info(f"Loaded session state from {self.session_file}")
+            except Exception as e:
+                logger.exception(f"Failed to load session state: {e}")
+
+
+        self.session.set_alert_mask(
+            lt.alert.category_t.status_notification
+            | lt.alert.category_t.storage_notification
+            | lt.alert.category_t.error_notification
+        )
+
         self.torrents: dict[str,lt.torrent_handle]={}
+        self.load_torrents()
+
+    def load_torrents(self):
+        loaded=0
+        for resume_file in self.state_dir.glob("*.fastresume"):
+            try:
+                atp=lt.read_resume_data(resume_file.read_bytes())
+                handle=self.session.add_torrent(atp)
+                info_hash=str(handle.info_hashes().get_best())
+                self.torrents[info_hash]=handle
+                load+=1
+            except Exception as e:
+                logger.exception(f"Failed to load {resume_file.name}: {e}")
+        logger.info(f"Loaded {loaded} torrent(s) from {self.state_dir}")
 
     def check_dir(self,path: str|Path):
         target=Path(path).expanduser().resolve()
@@ -70,16 +127,26 @@ class TorrentManager:
 
         info_hash=str(handle.info_hashes().get_best())
         self.torrents[info_hash]=handle
+        logger.info(f"Added torrent '{atp.ti.name()}' ({info_hash}) -> {atp.save_path}")
         return info_hash
 
     def remove_torrent(self,info_hash: str,delete_files: bool=False):
         handle=self.get_handle(info_hash)
         if not handle:
+            logger.warning(f"Not removed unknown torrent {info_hash}")
             return False
 
+        name=handle.name
         options=lt.options_t.delete_files if delete_files else 0
         self.session.remove_torrent(handle,options)
         del self.torrents[info_hash]
+
+        resume_file=self.state_dir/f"{info_hash}.fastresume"
+        if resume_file.exists():
+            resume_file.unlink()
+
+        logger.info(f"Removed torrent '{name}' ({info_hash}), delete_files={delete_files}")
+        
         return True
 
     def pause(self,info_hash: str):
@@ -89,6 +156,7 @@ class TorrentManager:
 
         handle.unset_flags(lt.torrent_flags.auto_managed)
         handle.pause()
+        logger.info(f"Paused torrent {info_hash}")
         return True
 
     def resume(self,info_hash: str):
@@ -97,6 +165,7 @@ class TorrentManager:
             return False
 
         handle.resume()
+        logger.info(f"Resumed torrent {info_hash}")
         return True
 
     def recheck(self,info_hash: str):
@@ -105,6 +174,7 @@ class TorrentManager:
             return False
 
         handle.force_recheck()
+        logger.info(f"Rechecking torrent {info_hash}")
         return True
 
     def reannounce(self, info_hash: str):
@@ -113,6 +183,7 @@ class TorrentManager:
             return False
 
         handle.force_reannounce(0,-1,lt.reannounce_flags_t.ignore_min_interval)
+        logger.info(f"Reannouncing torrent {info_hash}")
         return True
 
     def get_torrent_summary(self,info_hash: str)->TorrentSummary|None:
@@ -201,6 +272,44 @@ class TorrentManager:
             trackers=trackers,
         )
 
+    def save_state(self):
+        with self.save_lock:
+            session_bytes=lt.bencode(self.session.save_state())
+            self.session_file.write_bytes(session_bytes)
+
+            are_valid=0
+
+            for handle in list(self.torrents.values()):
+                if handle.is_valid() and handle.need_save_resume_data():
+                    handle.save_resume_data(lt.save_resume_flags_t.save_info_dict)
+                    are_valid+=1
+
+            save_count=0
+            while are_valid>0:
+                alerts=self.session.pop_alerts()
+                if not alerts:
+                    time.sleep(0.05)
+                    continue
+
+                for alert in alerts:
+                    if isinstance(alert,lt.save_resume_data_alert):
+                        info_hash=str(alert.handle.info_hashes().get_best())
+                        resume_bytes=lt.write_resume_data_buf(alert.params)
+                        (self.state_dir/f"{info_hash}.fastresume").write_bytes(resume_bytes)
+                        are_valid-=1
+                        save_count+=1
+                    elif isinstance(alert,lt.save_resume_data_failed_alert):
+                        logger.warning(f"Failed to save resume data: {alert.message()}")
+                        are_valid-=1
+
+            logger.info(f"State saved {save_count} torrent(s) updated")
+
+    def shutdown(self):
+        logger.info("Shutting down TorrentManager...")
+        self.session.pause()
+        self.save_state()
+        self.torrents.clear()
+        logger.info("TorrentManager shutdown complete")
 
 #only for testing
 if __name__=="__main__":

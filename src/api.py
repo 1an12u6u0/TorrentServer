@@ -1,4 +1,5 @@
 from fastapi import APIRouter,FastAPI,File,HTTPException,UploadFile,Form
+from contextlib import asynccontextmanager
 from fastapi.staticfiles import StaticFiles
 from TorrentEngine import TorrentManager,TorrentSummary,TorrentDetails
 from pathlib import Path
@@ -6,6 +7,26 @@ from typing import Literal
 from pydantic import BaseModel
 import tempfile
 import shutil
+import asyncio
+import logging
+
+log_dir=Path(__file__).resolve().parent.parent/"data"/"logs"
+log_dir.mkdir(parents=True,exist_ok=True)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler(
+            log_dir/"server.log",
+            encoding="utf-8"
+        ),
+    ],
+)
+
+logger=logging.getLogger("TorrentAPI")
 
 base_dir=Path(__file__).resolve().parent.parent
 default_save_path=base_dir/"torrents"
@@ -17,9 +38,32 @@ save_paths={
     "shows": base_dir/"shows"
 }
 
-app=FastAPI()
-api=APIRouter(prefix="/api")
 manager=TorrentManager(default_save_path=default_save_path)
+
+async def auto_save(interval_sec: int=120):
+    while True:
+        await asyncio.sleep(interval_sec)
+        try: 
+            await asyncio.to_thread(manager.save_state)
+        except Exception as e:
+            logger.exception(f"Auto-save failed: {e}")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("TorrentServer API starting up")
+    save=asyncio.create_task(auto_save(120))
+    yield
+    logger.info("TorrentServer API shutting down")
+    save.cancel()
+    try:
+        await save
+    except asyncio.CancelledError:
+        pass
+    manager.shutdown()
+
+app=FastAPI(lifespan=lifespan)
+api=APIRouter(prefix="/api")
 
 class TorrentPatch(BaseModel):
     action: Literal["pause","resume"]
@@ -51,6 +95,9 @@ def add_torrent(
     try:
         info_hash=manager.add_torrent(tmp_path,save_path=save_paths[save_path])
         return {"hash":info_hash}
+    except Exception as e:
+        logger.exception(f"Failed to add uploaded torrent '{file.filename}': {e}")
+        raise HTTPException(400, "Invalid torrent file")
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -88,5 +135,4 @@ def reannounce_torrent(info_hash: str):
     return{"status":"reannounced"}
 
 app.include_router(api)
-
 app.mount("/",StaticFiles(directory=base_dir/"web",html=True),name="web")
