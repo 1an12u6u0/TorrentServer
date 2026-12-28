@@ -38,6 +38,9 @@ save_paths={
     "shows": base_dir/"shows"
 }
 
+for save_path in save_paths.values():
+    save_path.mkdir(parents=True,exist_ok=True)
+
 manager=TorrentManager(default_save_path=default_save_path)
 
 async def auto_save(interval_sec: int=120):
