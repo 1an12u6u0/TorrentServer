@@ -277,14 +277,15 @@ class TorrentManager:
             self.session_file.write_bytes(session_bytes)
 
             are_valid=0
-
             for handle in list(self.torrents.values()):
                 if handle.is_valid() and handle.need_save_resume_data():
                     handle.save_resume_data(lt.save_resume_flags_t.save_info_dict)
                     are_valid+=1
 
             save_count=0
-            while are_valid>0:
+            timeout=time.monotonic()+10
+
+            while are_valid>0 and time.monotonic()<timeout:
                 alerts=self.session.pop_alerts()
                 if not alerts:
                     time.sleep(0.05)
@@ -300,6 +301,9 @@ class TorrentManager:
                     elif isinstance(alert,lt.save_resume_data_failed_alert):
                         logger.warning(f"Failed to save resume data: {alert.message()}")
                         are_valid-=1
+
+            if are_valid>0:
+                logger.warning(f"State save timed out with {are_valid} pending save(s)")
 
             logger.info(f"State saved {save_count} torrent(s) updated")
 
