@@ -1,7 +1,9 @@
-from fastapi import APIRouter,FastAPI,File,HTTPException,UploadFile,Form,WebSocket,WebSocketDisconnect
+from fastapi import APIRouter,FastAPI,File,HTTPException,UploadFile,Form,WebSocket,WebSocketDisconnect,Request
 from contextlib import asynccontextmanager
 from fastapi.staticfiles import StaticFiles
-from TorrentEngine import TorrentManager,TorrentSummary,TorrentDetails
+from TorrentEngine import TorrentManager,TorrentDetails
+from auth import auth,valid_session
+from fastapi.responses import RedirectResponse,JSONResponse
 from pathlib import Path
 from typing import Literal
 from pydantic import BaseModel
@@ -12,6 +14,10 @@ import logging
 
 log_dir=Path(__file__).resolve().parent.parent/"data"/"logs"
 log_dir.mkdir(parents=True,exist_ok=True)
+
+base_dir=Path(__file__).resolve().parent.parent
+default_save_path=base_dir/"torrents"
+max_torrent_bytes=1*1024*1024 #torrent file shouldnt be biiger than 1mb
 
 logging.basicConfig(
     level=logging.INFO,
@@ -28,14 +34,23 @@ logging.basicConfig(
 
 logger=logging.getLogger("TorrentAPI")
 
-base_dir=Path(__file__).resolve().parent.parent
-default_save_path=base_dir/"torrents"
-
 save_paths={
     "torrents": base_dir/"torrents",
     "media": base_dir/"media",
     "movies": base_dir/"movies",
     "shows": base_dir/"shows"
+}
+
+public_paths={
+    "/login.html",
+    "/login.js",
+    "/style.css",
+    "/auth/login"
+}
+
+allowed_origins={
+    "http://localhost:8000",
+    "http://127.0.0.1:8000"
 }
 
 for save_path in save_paths.values():
@@ -50,7 +65,6 @@ async def auto_save(interval_sec: int=120):
             await asyncio.to_thread(manager.save_state)
         except Exception as e:
             logger.exception(f"Auto-save failed: {e}")
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -81,9 +95,20 @@ def get_save_paths():
 
 @api.websocket("/torrents")
 async def update_statuses(websocket: WebSocket):
+    if(
+        websocket.headers.get("origin") not in allowed_origins
+        or not valid_session(websocket.cookies.get("session"))
+    ):
+        await websocket.close(code=1008)
+        return
+
     await websocket.accept()
     try:
         while True:
+            if not valid_session(websocket.cookies.get("session")):
+                await websocket.close(code=1008)
+                return
+            
             summaries=[s.model_dump() for s in manager.get_all_summaries()]
             await websocket.send_json(summaries)
             await asyncio.sleep(1)
@@ -102,18 +127,23 @@ def add_torrent(
     file: UploadFile=File(...),
     save_path: Literal["torrents","media","movies","shows"]=Form("torrents")
 ):
-    with tempfile.NamedTemporaryFile(delete=False,suffix=".torrent") as tmp:
-        shutil.copyfileobj(file.file,tmp)
-        tmp_path=Path(tmp.name)
+    data=file.file.read(max_torrent_bytes+1)
+
+    if len(data)>max_torrent_bytes:
+        raise HTTPException(413,"Torrent file too big")
 
     try:
-        info_hash=manager.add_torrent(tmp_path,save_path=save_paths[save_path])
-        return {"hash":info_hash}
-    except Exception as e:
-        logger.exception(f"Failed to add uploaded torrent '{file.filename}': {e}")
-        raise HTTPException(400, "Invalid torrent file")
-    finally:
-        tmp_path.unlink(missing_ok=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"upload.torrent"
+            path.write_bytes(data)
+
+            info_hash=manager.add_torrent(path,save_paths[save_path])
+
+        return {"hash": info_hash}
+
+    except Exception:
+        logger.exception("Failed to add torrent")
+        raise HTTPException(400,"Couldnt add torrent")
 
 @api.patch("/torrents/{info_hash}")
 def update_torrent(info_hash: str,body: TorrentPatch):
@@ -148,5 +178,31 @@ def reannounce_torrent(info_hash: str):
         raise HTTPException(404,"Torrent not found")
     return{"status":"reannounced"}
 
+
+@app.middleware("http")
+async def restrict_access(request: Request,next):
+    path=request.url.path
+
+    if request.method not in {"GET","HEAD","OPTIONS"}:
+        if request.headers.get("origin") not in allowed_origins:
+            return JSONResponse(
+                {"detail":"Invalid origin"},
+                status_code=403
+            )
+
+    if path not in public_paths:
+        if not valid_session(request.cookies.get("session")):
+            if path.startswith("/api/"):
+                return JSONResponse(
+                    {"detail":"Login requierd"},
+                    status_code=401
+                )
+
+            return RedirectResponse("/login.html",status_code=303)
+
+    return await next(request)
+
+
 app.include_router(api)
+app.include_router(auth)
 app.mount("/",StaticFiles(directory=base_dir/"web",html=True),name="web")
