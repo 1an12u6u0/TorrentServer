@@ -55,12 +55,8 @@ async function load_details(){
     if(torrent.paused) pause_btn.textContent="Resume";
     else pause_btn.textContent="Pause";
 
-    let p=torrent.progress;
-    if(p<=1&&p>0&&!torrent.finished) p*=100;
-    p=p.toFixed(1);
-
-    document.getElementById("detail-progress-bar").value=p;
-    document.getElementById("detail-progress-text").textContent=p+"%";
+    document.getElementById("detail-progress-bar").value=torrent.progress;
+    document.getElementById("detail-progress-text").textContent=torrent.progress.toFixed(1)+"%";
 
     document.getElementById("details-hash").textContent=torrent.hash;
     document.getElementById("details-state").textContent=torrent.state;
@@ -87,11 +83,8 @@ async function load_details(){
         const size_cell=document.createElement("td");
         size_cell.textContent=format_bytes(file.size);
 
-        let file_p=file.progress;
-        if(file_p<=1&&file_p>0) file_p*=100;
-
         const p_cell=document.createElement("td");
-        p_cell.textContent=file_p.toFixed(1)+"%";
+        p_cell.textContent=file.progress.toFixed(1)+"%";
 
         row.append(path_cell,size_cell,p_cell);
         files_table.appendChild(row);
@@ -141,9 +134,15 @@ document.querySelector(".torrent-actions").addEventListener("click",async(event)
             if(!confirm("Delete this torrent?")) return;
             const delete_files=confirm("Also delete downloaded files?");
             clearInterval(poll_timer);
-            await fetch(`${details_endpoint}?delete_files=${delete_files}`, {
+            const res=await fetch(`${details_endpoint}?delete_files=${delete_files}`, {
                 method: "DELETE",
             });
+
+            if(!res.ok){
+                throw new Error(`Action "${action}" failed (${res.status})`)
+                load_details();
+                return;
+            }
             window.location.href="index.html";
             return;
         }
