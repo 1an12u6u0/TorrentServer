@@ -2,6 +2,7 @@ const config={
   get_status_interval: 1000,//ms
   save_folders: ['torrents','media','movies','shows'],//should be the same names as in api.py
   endpoints: {
+    logout: '/auth/logout',
     paths: '/api/paths',
     list: '/api/torrents',
     upload: '/api/torrents',
@@ -111,13 +112,18 @@ async function send_torrent_action(hash,action,is_paused){
       });
       break;
     case 'recheck':
-      res = await fetch(config.endpoints.recheck(hash), { method: 'POST' });
+      res=await fetch(config.endpoints.recheck(hash), { method: 'POST' });
       break;
     case 'reannounce':
-      res = await fetch(config.endpoints.reannounce(hash), { method: 'POST' });
+      res=await fetch(config.endpoints.reannounce(hash), { method: 'POST' });
       break;
     case 'delete':
-      res = await fetch(config.endpoints.delete(hash), { method: 'DELETE' });
+      if(!confirm("Delete this torrent?")) return;
+      const delete_files=confirm("Also delete downloaded files?");
+
+      res=await fetch(`${config.endpoints.delete(hash)}?delete_files=${delete_files}`, {
+         method:'DELETE' 
+      });
       break;
     case 'details':{
       const res=await fetch(config.endpoints.details(hash));
@@ -266,6 +272,26 @@ function connect_torrents_ws(){
     setTimeout(connect_torrents_ws,1000);
   }
 }
+
+document.getElementById("logout-button").addEventListener("click", async ()=>{
+  const error=document.getElementById("logout-error")
+  error.textContent="";
+  try{
+    const res=await fetch(config.endpoints.logout,{
+      method: "POST"
+    });
+
+    if(!res.ok){
+      error.textContent="Logout failed"
+      return;
+    }
+
+    window.location.href="/login.html";
+  }
+  catch{
+    error.textContent="Could not connect to server";
+  }
+})
 
 put_save_folders();
 connect_torrents_ws();

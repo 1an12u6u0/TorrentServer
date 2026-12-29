@@ -53,6 +53,7 @@ body{
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+    margin-left: auto;
 }
 
 input[type="file"],select,button{
@@ -114,6 +115,17 @@ button:hover{
 
 .upload_form button[type="submit"]:hover{
     filter: brightness(1.1);
+}
+
+.logout-button{
+    background: var(--first-color);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.logout-button:hover{
+    color: var(--red);
+    border-color: var(--red);
 }
 
 .stats-bar{
@@ -284,6 +296,7 @@ button:hover{
     border-color: var(--red);
     color: var(--red);
 }
+
 
 @media(max-width: 900px){
     .torrent-row{
