@@ -12,7 +12,7 @@
         <h1>TorrentServer</h1>
         
         <form id="upload_form" class="upload_form">
-            <input type="file" name="file" accept=".torrent" required/>
+            <input type="file" name="file" accept=".torrent" multiple required/>
 
             <select name="save_path" id="save_path" aria-label="save_folder">
 
@@ -22,6 +22,7 @@
 
             <button type="button" class="logout-button" id="logout-button">Logout</button>
         </form>
+        <p id="upload-status" role="status" class="upload-status"></p>
         <p id="logout-error" class="logout-alert" role="alert"></p>
         
     </header>

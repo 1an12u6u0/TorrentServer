@@ -220,26 +220,40 @@ function render_torrent_list(torrents){
   elements.torrent_list.appendChild(fragment);
 }
 
-elements.upload_form.addEventListener('submit',async (e)=>{
+elements.upload_form.addEventListener("submit",async (e)=>{
   e.preventDefault();
-  const file=elements.file_input.files[0];
-  if(!file) return;
+  const files=elements.file_input.files;
+  const save_path=elements.save_path_select.value;
+
+  if(!files.length) return;
 
   const submit_btn=elements.upload_form.querySelector('button[type="submit"]');
   submit_btn.disabled=true;
 
-  try{
-    await upload_torrent(file,elements.save_path_select.value);
-    elements.upload_form.reset();
-  }catch(err){
-    console.error(err);
-    alert(`Failed to add torrent: ${err.message}`);
-  }finally{
-    submit_btn.disabled=false;
+  const upload_status=document.getElementById("upload-status");
+  let done=0;
+  let failed=0;
+
+  for(let i=0;i<files.length;i++){
+    const file=files[i];
+    upload_status.textContent=`Adding ${i+1} of ${files.length}...`;
+
+    try{
+      await upload_torrent(file,elements.save_path_select.value);
+      done++;
+    }catch(err){
+      failed++;
+      console.error(file.name,err);
+    }
   }
+
+  upload_status.textContent=`Added ${done} torrents. Failed: ${failed}.`;
+
+  elements.upload_form.reset();
+  submit_btn.disabled=false;
 });
 
-elements.torrent_list.addEventListener('click',async (e)=>{
+elements.torrent_list.addEventListener("click",async (e)=>{
   const action_btn=e.target.closest('button[data-action]');
   if(!action_btn) return;
 
