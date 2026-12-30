@@ -3,6 +3,8 @@ const config={
   save_folders: ['torrents','media','movies','shows'],//should be the same names as in api.py
   endpoints: {
     logout: '/auth/logout',
+    server_status: '/api/system',
+    disks: '/api/disks',
     paths: '/api/paths',
     list: '/api/torrents',
     upload: '/api/torrents',
@@ -306,6 +308,68 @@ document.getElementById("logout-button").addEventListener("click", async ()=>{
     error.textContent="Could not connect to server";
   }
 })
+
+async function update_server_status(){
+  try{
+    const res=await fetch(config.endpoints.server_status);
+
+    if(!res.ok) return;
+
+    const stats=await res.json();
+
+    document.getElementById("cpu-percent").textContent=`${stats.cpu_percent.toFixed(1)}%`;
+    document.getElementById("cpu-progress").value=stats.cpu_percent;
+    document.getElementById("ram-percent").textContent=`${stats.ram_percent.toFixed(1)}%`;
+    document.getElementById("ram-progress").value=stats.ram_percent;
+  }
+  catch(err){
+    console.error("COuld not load server status",err);
+  }
+}
+
+async function update_disks(){
+  const disk_list=document.getElementById("disk-list");
+
+  try{
+    const res=await fetch(config.endpoints.disks);
+
+    if(!res.ok) throw new Error("Could not load disks");
+
+    const disks=await res.json();
+    disk_list.replaceChildren();
+
+    for(const [drive,usage] of Object.entries(disks)){
+      const card=document.createElement("article");
+      card.className="status-card";
+
+      const title=document.createElement("h3");
+      title.textContent=drive;
+
+      const free=document.createElement("strong");
+      free.textContent=`${(usage.free/1024**3).toFixed(1)} GiB free`;
+
+      const progress=document.createElement("progress");
+      progress.max=100;
+      progress.value=usage.percent;
+
+      const folders=document.createElement("small");
+      folders.textContent=usage.folders.join(" ");
+
+      card.append(title,free,progress,folders);
+      disk_list.appendChild(card);
+    }
+  }
+  catch(err){
+    disk_list.textContent="Could not load disk information";
+    console.error(err);
+  }
+}
+
+update_server_status();
+update_disks();
+
+setInterval(update_server_status,5000);
+setInterval(update_disks,5000);
 
 put_save_folders();
 connect_torrents_ws();

@@ -4,6 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from TorrentEngine import TorrentManager,TorrentDetails
 from auth import auth,valid_session
 from fastapi.responses import RedirectResponse,JSONResponse
+from monitoring import get_disk_stats,get_system_stats
 from pathlib import Path
 from typing import Literal
 from pydantic import BaseModel
@@ -202,6 +203,13 @@ async def restrict_access(request: Request,next):
 
     return await next(request)
 
+@api.get("/system")
+def system_stats():
+    return get_system_stats()
+
+@api.get("/disks")
+def disk_stats():
+    return get_disk_stats(save_paths)
 
 app.include_router(api)
 app.include_router(auth)

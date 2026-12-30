@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Server monitor</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="monitor.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <h1>Server monitor</h1>
+        <a href="index.html" class="back-button">Dashboard</a>
+    </header>
+
+    <main class="container">
+        <section class="server-status">
+            <div class="server-status-header">
+                <h2>System resources</h2>
+                <span id="monitor-status" class="monitor-status" role="status">Connecting...</span>
+            </div>
+            <div class="server-status-grid">
+                <article class="status-card">
+                    <h3>CPU usage</h3>
+                    <strong id="cpu-percent">--%</strong>
+                    <progress id="cpu-progress" value="0" max="100"></progress>
+                    <small id="cpu-cores">-- cores</small>
+                    <canvas id="cpu-graph" class="monitor-graph"></canvas>
+                </article>
+
+                <article class="status-card">
+                    <h3>RAM usage</h3>
+                    <strong id="ram-percent">--%</strong>
+                    <progress id="ram-progress" value="0" max="100"></progress>
+                    <small id="ram-usage">-- / -- GiB</small>
+                    <canvas id="ram-graph" class="monitor-graph"></canvas>
+                </article>
+            </div>
+        </section>
+
+        <section class="server-status">
+            <div class="server-status-header">
+                <h2>Network activity</h2>
+            </div>
+
+            <article class="status-card">
+                <div class="network-stats">
+                    <div>
+                        <h3>Download</h3>
+                        <strong id="network-download" class="network-download">-- MB/s</strong>
+                    </div>
+
+                    <div>
+                        <h3>Upload</h3>
+                        <strong id="network-upload" class="network-upload">-- MB/s</strong>
+                    </div>
+                </div>
+
+                <canvas id="network-graph" class="network-graph"></canvas>
+                <small>Network activity in the last 5 minutes</small>
+            </article>
+        </section>
+
+        <section class="server-status">
+            <div class="server-status-header">
+                <h2>Storage</h2>
+            </div>
+            <div id="disk-list" class="server-status-grid"></div>
+        </section>
+
+        <section class="server-status">
+            <div class="server-status-header">
+                <h2>System information</h2>
+            </div>
+
+            <div class="details-grid">
+                <div>
+                    <strong>OS uptime</strong>
+                    <span id="os-uptime">--</span>
+                </div>
+                <div>
+                    <strong>CPU cores</strong>
+                    <span id="physical-cores">--</span>
+                </div>
+                <div>
+                    <strong>Logical CPUs</strong>
+                    <span id="logical-cores">--</span>
+                </div>
+                <div>
+                    <strong>Available RAM</strong>
+                    <span id="ram-available">-- GiB</span>
+                </div>
+                <div>
+                    <strong>Python RAM</strong>
+                    <span id="python-ram">-- MiB</span>
+                </div>
+                <div>
+                    <strong>Network received</strong>
+                    <span id="network-received">-- GiB</span>
+                </div>
+                <div>
+                    <strong>Network sent</strong>
+                    <span id="network-sent">-- GiB</span>
+                </div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

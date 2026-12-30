@@ -152,11 +152,106 @@ button:hover{
     margin-left: 0.25rem;
 }
 
+.server-status{
+    max-width: 1200px;
+    margin: 1.5rem auto;
+    padding: 0 2rem;
+}
+
+.server-status-header{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.server-status-header h2{
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.server-status-grid{
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+    gap: 1rem;
+}
+
+.status-card{
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem 1.3rem;
+    background: var(--second-color);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.status-card h3{
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.status-card small{
+    color: var(--muted);
+}
+
+.status-card progress{
+    width: 100%;
+    height:15px;
+    border: none;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--first-color);
+    accent-color: var(--third-color);
+}
+
+.status-card progress::-webkit-progress-bar{
+    background: var(--first-color);
+}
+
+.status-card progress::-webkit-progress-value{
+    background: var(--third-color);
+}
+
+.status-card progress::-moz-progress-bar{
+    background: var(--third-color);
+}
+
+.server-status > h3{
+    margin: 1.3rem 0.8rem;
+    font-size: 1.1rem;
+}
+
+.monitor-button{
+    display: inline-flex;
+    align-items: center;
+    padding: 0.4rem 0.9rem;
+    background: var(--first-color);
+    color: var(--fourth-color);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.monitor-button:hover{
+    color: var(--third-color);
+    border-color: var(--third-color);
+}
+
 
 .container{
     max-width: 1200px;
     margin: 1.5rem auto;
     padding: 0 2rem;
+}
+
+.section-divider{
+    margin: 2rem 0 1rem;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--fourth-color);
 }
 
 .torrent-list{
@@ -496,4 +591,75 @@ h1{
     outline: none;
     padding: 0 1rem;
     text-align: center;
+}
+
+/* monitoring page */
+
+.monitor-graph{
+    width: 100%;
+    height: 100%;
+    background: var(--first-color);
+    border-radius: 10px;
+}
+
+.network-graph{
+    width: 100%;
+    height: 100%;
+    background: var(--first-color);
+    border-radius: 10px;
+}
+
+.network-stats{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2rem;
+    margin-bottom: 0.5rem;
+}
+
+.network-stats h3{
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.network-download{
+    color: var(--green);
+}
+
+.network-upload{
+    color: var(--third-color);
+}
+
+.monitor-status{
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.monitor-online{
+    color: var(--green);
+}
+
+.monitor-offline{
+    color: var(--red);
+}
+
+.details-grid span{
+    overflow-wrap: anywhere;
+}
+
+.back-button{
+    display: inline-flex;
+    align-items: center;
+    padding: 0.4rem 0.9rem;
+    background: var(--first-color);
+    color: var(--fourth-color);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.back-button:hover{
+    color: var(--third-color);
+    border-color: var(--third-color);
 }
