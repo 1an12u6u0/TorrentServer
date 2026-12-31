@@ -343,7 +343,7 @@ async function update_disks(){
       card.className="status-card";
 
       const title=document.createElement("h3");
-      title.textContent=drive;
+      title.textContent=usage.label??drive;
 
       const free=document.createElement("strong");
       free.textContent=`${(usage.free/1024**3).toFixed(1)} GiB free`;

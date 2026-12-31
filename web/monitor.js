@@ -1,6 +1,7 @@
 let previous_network=null
 
-const endpoint="/api/system";
+const system_endpoint="/api/system";
+const disks_endpoint="/api/disks";
 
 function format_gib(bytes){
     if(bytes==null) return "-- GiB";
@@ -17,7 +18,7 @@ function format_uptime(seconds){
 
 async function update_monitor(){
     try{
-        const res=await fetch(endpoint);
+        const res=await fetch(system_endpoint);
 
         if(res.status===401){
             window.location.href="login.html";
@@ -28,6 +29,7 @@ async function update_monitor(){
 
         const stats=await res.json();
         update_graphs(stats);
+        await update_disks();
 
         document.getElementById("cpu-percent").textContent=`${stats.cpu_percent.toFixed(1)}%`;
         document.getElementById("cpu-progress").value=stats.cpu_percent;
@@ -209,6 +211,43 @@ function update_graphs(stats){
 }
 //copy paste
 
+async function update_disks(){
+  const disk_list=document.getElementById("disk-list");
+
+  try{
+    const res=await fetch(disks_endpoint);
+
+    if(!res.ok) throw new Error("Could not load disks");
+
+    const disks=await res.json();
+    disk_list.replaceChildren();
+
+    for(const [drive,usage] of Object.entries(disks)){
+      const card=document.createElement("article");
+      card.className="status-card";
+
+      const title=document.createElement("h3");
+      title.textContent=usage.label;
+
+      const free=document.createElement("strong");
+      free.textContent=`${(usage.free/1024**3).toFixed(1)} GiB free`;
+
+      const progress=document.createElement("progress");
+      progress.max=100;
+      progress.value=usage.percent;
+
+      const folders=document.createElement("small");
+      folders.textContent=usage.folders.join(" ");
+
+      card.append(title,free,progress,folders);
+      disk_list.appendChild(card);
+    }
+  }
+  catch(err){
+    disk_list.textContent="Could not load disk information";
+    console.error(err);
+  }
+}
 
 
 

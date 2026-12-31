@@ -24,7 +24,7 @@ def get_disk_stats(save_paths):
     disks={}
 
     for name,path in save_paths.items():
-        drive=path.anchor
+        drive=str(path.stat().st_dev)
 
         if drive not in disks:
             try:
