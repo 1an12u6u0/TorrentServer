@@ -8,6 +8,8 @@ from monitoring import get_disk_stats,get_system_stats
 from pathlib import Path
 from typing import Literal
 from pydantic import BaseModel
+import os
+from dotenv import load_dotenv
 import tempfile
 import shutil
 import asyncio
@@ -35,11 +37,12 @@ logging.basicConfig(
 
 logger=logging.getLogger("TorrentAPI")
 
+load_dotenv()
+
 save_paths={
-    "torrents": base_dir/"torrents",
-    "media": base_dir/"media",
-    "movies": base_dir/"movies",
-    "shows": base_dir/"shows"
+    key.removeprefix("PATH_").lower(): Path(value)
+    for key,value in os.environ.items()
+    if key.startswith("PATH_") and value
 }
 
 public_paths={

@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.git/
+.env
+.env.*
+data/
+media/
+movies/
+shows/
+torrents/
+downloads/
+test_torrents/
+*.log
+.vscode/

@@ -1,0 +1,19 @@
+services:
+  torrent-server:
+    build: .
+    container_name: torrent-server
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    ports:
+      - "127.0.0.1:8000:8000"
+      - "5555:5555/tcp"
+      - "5555:5555/udp"
+
+    volumes:
+      - ./data:/app/data
+      - ./downloads:/downloads
+
+    stop_grace_period: 45s
