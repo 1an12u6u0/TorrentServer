@@ -11,7 +11,7 @@ from pydantic import BaseModel
 import os
 from dotenv import load_dotenv
 import tempfile
-import shutil
+import time
 import asyncio
 import logging
 
@@ -50,11 +50,6 @@ public_paths={
     "/login.js",
     "/style.css",
     "/auth/login"
-}
-
-allowed_origins={
-    "http://localhost:8000",
-    "http://127.0.0.1:8000"
 }
 
 for save_path in save_paths.values():
@@ -99,14 +94,13 @@ def get_save_paths():
 
 @api.websocket("/torrents")
 async def update_statuses(websocket: WebSocket):
-    if(
-        websocket.headers.get("origin") not in allowed_origins
-        or not valid_session(websocket.cookies.get("session"))
-    ):
+    if not valid_session(websocket.cookies.get("session")):
         await websocket.close(code=1008)
         return
 
     await websocket.accept()
+    logger.info("WebSocket connected")
+
     try:
         while True:
             if not valid_session(websocket.cookies.get("session")):
@@ -129,8 +123,11 @@ def get_torrent(info_hash: str):
 @api.post("/torrents",status_code=201)
 def add_torrent(
     file: UploadFile=File(...),
-    save_path: Literal["torrents","media","movies","shows"]=Form("torrents")
+    save_path: str=Form(...)
 ):
+    if save_path not in save_paths:
+        raise HTTPException(400,"Invalid save folder")
+    
     data=file.file.read(max_torrent_bytes+1)
 
     if len(data)>max_torrent_bytes:
@@ -187,13 +184,6 @@ def reannounce_torrent(info_hash: str):
 async def restrict_access(request: Request,next):
     path=request.url.path
 
-    if request.method not in {"GET","HEAD","OPTIONS"}:
-        if request.headers.get("origin") not in allowed_origins:
-            return JSONResponse(
-                {"detail":"Invalid origin"},
-                status_code=403
-            )
-
     if path not in public_paths:
         if not valid_session(request.cookies.get("session")):
             if path.startswith("/api/"):
@@ -205,6 +195,33 @@ async def restrict_access(request: Request,next):
             return RedirectResponse("/login.html",status_code=303)
 
     return await next(request)
+
+@app.middleware("http")
+async def log_requests(request: Request,next):
+    start=time.perf_counter()
+    client=request.client.host if request.client else "unknown"
+
+    try:
+        response=await next(request)
+    except Exception:
+        logger.exception(
+            "%s | %s %s | 500",
+            client, request.method, request.url.path
+        )
+        raise
+
+    duration=(time.perf_counter()-start)*1000
+
+    logger.info(
+        "%s | %s %s | %s | %.1f ms",
+        client,
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration
+    )
+
+    return response
 
 @api.get("/system")
 def system_stats():

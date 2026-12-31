@@ -13,6 +13,8 @@ services:
       - "5555:5555/udp"
 
     volumes:
+      # example volumes
+      # !! change to your folders
       - ./data:/app/data
       - ./downloads:/downloads
 
