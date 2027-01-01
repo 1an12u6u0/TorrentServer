@@ -1,5 +1,7 @@
 import psutil
 import time
+import os
+from pathlib import Path
 
 def get_system_stats():
     ram=psutil.virtual_memory()
@@ -24,22 +26,48 @@ def get_disk_stats(save_paths):
     disks={}
 
     for name,path in save_paths.items():
-        drive=str(path.stat().st_dev)
+        try:
+            drive=str(path.stat().st_dev)
 
-        if drive not in disks:
-            try:
+            if drive not in disks:
                 usage=psutil.disk_usage(str(path))
-            except OSError:
-                continue
 
-            disks[drive]={
-                "free": usage.free,
-                "used": usage.used,
-                "total": usage.total,
-                "percent": usage.percent,
-                "folders": []
-            }
+                disks[drive]={
+                    "label": get_storage_label(path),
+                    "free": usage.free,
+                    "used": usage.used,
+                    "total": usage.total,
+                    "percent": usage.percent,
+                    "folders": []
+                }
 
-        disks[drive]["folders"].append(name)
-
+            disks[drive]["folders"].append(name)
+        except OSError:
+            continue
     return disks
+
+def get_storage_label(path: Path):
+    path=path.resolve()
+
+    # windows
+    if os.name=="nt":
+        return path.anchor
+
+    # linux
+    parts=path.parts
+
+    if len(parts)>=3 and parts[1]=="mnt":
+        return str(Path(*parts[:3]))
+
+    mounts = []
+
+    for part in psutil.disk_partitions(all=True):
+        mount = Path(part.mountpoint)
+
+        if path.is_relative_to(mount):
+            mounts.append(mount)
+
+    if mounts:
+        return str(max(mounts, key=lambda p: len(p.parts)))
+
+    return path.anchor

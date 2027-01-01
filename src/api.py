@@ -141,6 +141,8 @@ def add_torrent(
             info_hash=manager.add_torrent(path,save_paths[save_path])
 
         return {"hash": info_hash}
+    except ValueError as e:
+        raise HTTPException(400,str(e))
 
     except Exception:
         logger.exception("Failed to add torrent")
