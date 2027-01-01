@@ -4,6 +4,12 @@ This is a self-hosted dashboard for managing torrents ,it is really simple to us
 
 I recommend using it for personal use since it isn't that secure.
 
+## Live Demo
+
+[Try TorrentServer](https://1an1sucu0.github.io/TorrentServer/login.html)
+
+Demo password: `demo`
+
 ## Features
 
 - Single and batch torrent uploads
