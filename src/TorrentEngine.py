@@ -62,6 +62,7 @@ class TorrentManager:
     def __init__(self,listen_interfaces: str="0.0.0.0:5555",default_save_path: str="."):
         self.default_save_path=self.check_dir(default_save_path)
         self.save_lock=threading.Lock()
+        self.add_lock=threading.lock()
 
         default_data_dir=Path(__file__).resolve().parent.parent/"data"/"saves"
         self.state_dir=Path(self.check_dir(default_data_dir))
@@ -115,24 +116,30 @@ class TorrentManager:
     def add_torrent(self,torrent_path: str|Path,save_path: str|Path=None):
         atp=lt.add_torrent_params()
         atp.ti=lt.torrent_info(str(torrent_path))
+
         if save_path:
             atp.save_path=self.check_dir(save_path)
         else:
             atp.save_path=self.check_dir(self.default_save_path)
 
-        free_space=shutil.disk_usage(atp.save_path).free
-        torrent_size=atp.ti.total_size()
+        with self.add_lock:
+            free_space=shutil.disk_usage(atp.save_path).free
+            torrent_size=atp.ti.total_size()
+            reserved_space=self.get_reserved_space(atp.save_path)
 
-        if torrent_size>free_space:
-            raise ValueError("Not enough disk space")
+            available=free_space-reserved_space
 
-        handle=self.session.add_torrent(atp)
-        handle.unset_flags(lt.torrent_flags.auto_managed)
-        handle.unset_flags(lt.torrent_flags.paused)
-        handle.resume()
+            if torrent_size>available:
+                raise ValueError("Not enough disk space")
 
-        info_hash=str(handle.info_hashes().get_best())
-        self.torrents[info_hash]=handle
+            handle=self.session.add_torrent(atp)
+            handle.unset_flags(lt.torrent_flags.auto_managed)
+            handle.unset_flags(lt.torrent_flags.paused)
+            handle.resume()
+
+            info_hash=str(handle.info_hashes().get_best())
+            self.torrents[info_hash]=handle
+        
         logger.info(f"Added torrent '{atp.ti.name()}' ({info_hash}) -> {atp.save_path}")
         return info_hash
 
@@ -313,6 +320,26 @@ class TorrentManager:
                 logger.warning(f"State save timed out with {are_valid} pending save(s)")
 
             logger.info(f"State saved {save_count} torrent(s) updated")
+
+    def get_reserved_space(self,save_path: str):
+        device=Path(save_path).stat().st_dev
+        reserved=0
+
+        for handle in list(self.torrents.values()):
+            if not handle.is_valid():
+                continue
+
+            status=handle.status()
+
+            try:
+                if Path(status.save_path).stat().st_dev!=device:
+                    continue
+            except OSError:
+                continue
+
+            reserved+=max(0,status.total_wanted-status.total_wanted_done)
+
+        return reserved
 
     def shutdown(self):
         logger.info("Shutting down TorrentManager...")
