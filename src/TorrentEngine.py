@@ -62,7 +62,7 @@ class TorrentManager:
     def __init__(self,listen_interfaces: str="0.0.0.0:5555",default_save_path: str="."):
         self.default_save_path=self.check_dir(default_save_path)
         self.save_lock=threading.Lock()
-        self.add_lock=threading.lock()
+        self.add_lock=threading.Lock()
 
         default_data_dir=Path(__file__).resolve().parent.parent/"data"/"saves"
         self.state_dir=Path(self.check_dir(default_data_dir))
