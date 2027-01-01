@@ -4,6 +4,7 @@ from pathlib import Path
 from pydantic import BaseModel
 import threading
 import logging
+import shutil
 
 log_dir=Path(__file__).resolve().parent.parent/"data"/"logs"
 log_dir.mkdir(parents=True,exist_ok=True)
@@ -118,6 +119,12 @@ class TorrentManager:
             atp.save_path=self.check_dir(save_path)
         else:
             atp.save_path=self.check_dir(self.default_save_path)
+
+        free_space=shutil.disk_usage(atp.save_path).free
+        torrent_size=atp.ti.total_size()
+
+        if torrent_size>free_space:
+            raise ValueError("Not enough disk space")
 
         handle=self.session.add_torrent(atp)
         handle.unset_flags(lt.torrent_flags.auto_managed)

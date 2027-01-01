@@ -131,6 +131,7 @@ button:hover{
 .uplaod-status{
     padding: 0.5rem 2rem;
     color: var(--muted);
+    white-space: pre-line;
 }
 
 .uplaod-status:empty{

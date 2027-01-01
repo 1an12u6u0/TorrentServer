@@ -234,7 +234,7 @@ elements.upload_form.addEventListener("submit",async (e)=>{
 
   const upload_status=document.getElementById("upload-status");
   let done=0;
-  let failed=0;
+  const errors=[];
 
   for(let i=0;i<files.length;i++){
     const file=files[i];
@@ -244,12 +244,15 @@ elements.upload_form.addEventListener("submit",async (e)=>{
       await upload_torrent(file,elements.save_path_select.value);
       done++;
     }catch(err){
-      failed++;
-      console.error(file.name,err);
+      errors.push(`${file.name}: ${err.message}`);
     }
   }
 
-  upload_status.textContent=`Added ${done} torrents. Failed: ${failed}.`;
+  upload_status.textContent=`Added ${done} torrents. Failed: ${errors.length}.`;
+
+  if(errors.length){
+      upload_status.textContent+="\n"+errors.join("\n");
+  }
 
   elements.upload_form.reset();
   submit_btn.disabled=false;
