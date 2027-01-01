@@ -10,6 +10,8 @@ I recommend using it for personal use since it isn't that secure.
 
 Demo password: `demo`
 
+to reset the contents of the demo, close the tab then open the demo again
+
 ## Features
 
 - Single and batch torrent uploads
