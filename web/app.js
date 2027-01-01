@@ -4,6 +4,7 @@ const config={
   endpoints: {
     logout: '/auth/logout',
     server_status: '/api/system',
+    monitor: '/api/monitor',
     disks: '/api/disks',
     paths: '/api/paths',
     list: '/api/torrents',
@@ -276,10 +277,10 @@ elements.torrent_list.addEventListener("click",async (e)=>{
 });
 
 const ws_protocol=window.location.protocol === 'https:'? 'wss:':'ws:';
-const ws_url=`${ws_protocol}//${window.location.host}${config.endpoints.list}`;
+const ws_url_torrent_status=`${ws_protocol}//${window.location.host}${config.endpoints.list}`;
 
 function connect_torrents_ws(){
-  const ws=new WebSocket(ws_url)
+  const ws=new WebSocket(ws_url_torrent_status)
 
   ws.onmessage=(event)=>{
     const torrents=JSON.parse(event.data);
@@ -312,68 +313,84 @@ document.getElementById("logout-button").addEventListener("click", async ()=>{
   }
 })
 
-async function update_server_status(){
-  try{
-    const res=await fetch(config.endpoints.server_status);
+// async function update_server_status(){
+//   try{
+//     const res=await fetch(config.endpoints.server_status);
 
-    if(!res.ok) return;
+//     if(!res.ok) return;
 
-    const stats=await res.json();
+//     const stats=await res.json();
 
-    document.getElementById("cpu-percent").textContent=`${stats.cpu_percent.toFixed(1)}%`;
-    document.getElementById("cpu-progress").value=stats.cpu_percent;
-    document.getElementById("ram-percent").textContent=`${stats.ram_percent.toFixed(1)}%`;
-    document.getElementById("ram-progress").value=stats.ram_percent;
-  }
-  catch(err){
-    console.error("COuld not load server status",err);
-  }
+//     document.getElementById("cpu-percent").textContent=`${stats.cpu_percent.toFixed(1)}%`;
+//     document.getElementById("cpu-progress").value=stats.cpu_percent;
+//     document.getElementById("ram-percent").textContent=`${stats.ram_percent.toFixed(1)}%`;
+//     document.getElementById("ram-progress").value=stats.ram_percent;
+//   }
+//   catch(err){
+//     console.error("COuld not load server status",err);
+//   }
+// }
+
+const ws_url_monitor=`${ws_protocol}//${window.location.host}${config.endpoints.monitor}`;
+
+function connect_monitor_ws(){
+  const ws=new WebSocket(ws_url_monitor);
+
+  ws.onmessage=(event)=>{
+    const data=JSON.parse(event.data);
+
+        document.getElementById("cpu-percent").textContent=
+            `${data.system.cpu_percent.toFixed(1)}%`;
+
+        document.getElementById("cpu-progress").value=
+            data.system.cpu_percent;
+
+        document.getElementById("ram-percent").textContent=
+            `${data.system.ram_percent.toFixed(1)}%`;
+
+        document.getElementById("ram-progress").value=
+            data.system.ram_percent;
+
+        render_disks(data.disks);
+  };
+
+  ws.onclose=(event)=>{
+        if(event.code===1008){
+            window.location.href="/login.html";
+            return;
+        }
+
+        setTimeout(connect_monitor_ws,5000);
+    };
 }
 
-async function update_disks(){
+async function render_disks(disks){
   const disk_list=document.getElementById("disk-list");
+  disk_list.replaceChildren();
+  
+  for(const [drive,usage] of Object.entries(disks)){
+    const card=document.createElement("article");
+    card.className="status-card";
 
-  try{
-    const res=await fetch(config.endpoints.disks);
+    const title=document.createElement("h3");
+    title.textContent=usage.label??drive;
 
-    if(!res.ok) throw new Error("Could not load disks");
+    const free=document.createElement("strong");
+    free.textContent=`${(usage.free/1024**3).toFixed(1)} GiB free`;
 
-    const disks=await res.json();
-    disk_list.replaceChildren();
+    const progress=document.createElement("progress");
+    progress.max=100;
+    progress.value=usage.percent;
 
-    for(const [drive,usage] of Object.entries(disks)){
-      const card=document.createElement("article");
-      card.className="status-card";
+    const folders=document.createElement("small");
+    folders.textContent=usage.folders.join(" ");
 
-      const title=document.createElement("h3");
-      title.textContent=usage.label??drive;
-
-      const free=document.createElement("strong");
-      free.textContent=`${(usage.free/1024**3).toFixed(1)} GiB free`;
-
-      const progress=document.createElement("progress");
-      progress.max=100;
-      progress.value=usage.percent;
-
-      const folders=document.createElement("small");
-      folders.textContent=usage.folders.join(" ");
-
-      card.append(title,free,progress,folders);
-      disk_list.appendChild(card);
-    }
-  }
-  catch(err){
-    disk_list.textContent="Could not load disk information";
-    console.error(err);
+    card.append(title,free,progress,folders);
+    disk_list.appendChild(card);
   }
 }
-
-update_server_status();
-update_disks();
-
-setInterval(update_server_status,5000);
-setInterval(update_disks,5000);
 
 put_save_folders();
 connect_torrents_ws();
+connect_monitor_ws();
 // refresh_ui();

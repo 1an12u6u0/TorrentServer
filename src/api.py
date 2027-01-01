@@ -22,6 +22,12 @@ base_dir=Path(__file__).resolve().parent.parent
 default_save_path=base_dir/"torrents"
 max_torrent_bytes=1*1024*1024 #torrent file shouldnt be biiger than 1mb
 
+sleep_times={
+    "summary": 1,
+    "monitoring": 5,
+    "status": 1
+}
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
@@ -49,7 +55,8 @@ public_paths={
     "/login.html",
     "/login.js",
     "/style.css",
-    "/auth/login"
+    "/auth/login",
+    "/favicon.ico"
 }
 
 for save_path in save_paths.values():
@@ -99,7 +106,7 @@ async def update_statuses(websocket: WebSocket):
         return
 
     await websocket.accept()
-    logger.info("WebSocket connected")
+    logger.info("WebSocket torrents status connected")
 
     try:
         while True:
@@ -109,7 +116,7 @@ async def update_statuses(websocket: WebSocket):
             
             summaries=[s.model_dump() for s in manager.get_all_summaries()]
             await websocket.send_json(summaries)
-            await asyncio.sleep(1)
+            await asyncio.sleep(sleep_times["summary"])
     except WebSocketDisconnect:
         pass
 
@@ -232,6 +239,60 @@ def system_stats():
 @api.get("/disks")
 def disk_stats():
     return get_disk_stats(save_paths)
+
+@api.websocket("/monitor")
+async def monitor_updates(websocket: WebSocket):
+    if not valid_session(websocket.cookies.get("session")):
+        await websocket.close(code=1008)
+        return
+
+    await websocket.accept()
+    logger.info("WebSocket monitor connected")
+
+    try:
+        while True:
+            if not valid_session(websocket.cookies.get("session")):
+                await websocket.close(code=1008)
+                return
+            
+            system=await asyncio.to_thread(get_system_stats)
+            disks=await asyncio.to_thread(get_disk_stats,save_paths)
+
+            await websocket.send_json({
+                "system": system,
+                "disks": disks
+            })
+            
+            await asyncio.sleep(sleep_times["monitoring"])
+    except WebSocketDisconnect:
+        pass
+
+@api.websocket("/torrents/{info_hash}/ws")
+async def get_torrent_ws(websocket: WebSocket,info_hash: str):
+    if not valid_session(websocket.cookies.get("session")):
+        await websocket.close(code=1008)
+        return
+
+    await websocket.accept()
+    logger.info("WebSocket torreent status connected")
+
+    try:
+        while True:
+            if not valid_session(websocket.cookies.get("session")):
+                await websocket.close(code=1008)
+                return
+            
+            torrent=manager.get_torrent_details(info_hash)
+
+            if torrent is None:
+                await websocket.close(code=1008)
+                return
+
+            await websocket.send_json(torrent.model_dump(mode="json"));
+            await asyncio.sleep(sleep_times["status"])
+    except WebSocketDisconnect:
+        pass
+
 
 app.include_router(api)
 app.include_router(auth)

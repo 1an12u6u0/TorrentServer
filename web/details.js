@@ -3,7 +3,8 @@ const hash=params.get('hash')
 
 const details_endpoint=`/api/torrents/${encodeURIComponent(hash)}`;
 let is_paused=false;
-const poll_timer = setInterval(load_details, 1000);
+let details_ws=null;
+let deleting=false;
 
 if(!hash){
     window.location.href='index.html';
@@ -36,17 +37,7 @@ function format_eta(seconds){
   return `ETA: ${sec}s`;
 }
 
-async function load_details(){
-    if(!details_endpoint) return;
-
-    const res=await fetch(details_endpoint);
-
-    if(!res.ok){
-        document.getElementById("detail-name").textContent="Torrent not found";
-        return;
-    }
-
-    const torrent=await res.json();
+function render_details(torrent){
     is_paused=torrent.paused;
 
     document.getElementById("detail-name").textContent=torrent.name;
@@ -133,22 +124,55 @@ document.querySelector(".torrent-actions").addEventListener("click",async(event)
         case 'delete':{
             if(!confirm("Delete this torrent?")) return;
             const delete_files=confirm("Also delete downloaded files?");
-            clearInterval(poll_timer);
-            const res=await fetch(`${details_endpoint}?delete_files=${delete_files}`, {
-                method: "DELETE",
-            });
+            deleting=true;
+            try{
+                const res=await fetch(
+                    `${details_endpoint}?delete_files=${delete_files}`,
+                    {method:"DELETE"}
+                );
 
-            if(!res.ok){
-                throw new Error(`Action "${action}" failed (${res.status})`)
-                load_details();
+                if(!res.ok) throw new Error("Delete failed");
+
+                details_ws?.close();
+                window.location.href="index.html";
                 return;
             }
-            window.location.href="index.html";
-            return;
+            catch(err){
+                deleting=false;
+                if(!details_ws||details_ws.readyState===WebSocket.CLOSED){
+                    connect_details_ws();
+                }
+                document.getElementById("detail-name").textContent=
+                    "Could not delete torrent";
+                console.error(err);
+            }
+            break;
         }
     }
-
-    load_details();
 })
 
-load_details();
+function connect_details_ws(){
+    if(!hash||deleting) return;
+
+    const ws_protocol=window.location.protocol === 'https:'? 'wss:':'ws:';
+    const ws_url=`${ws_protocol}//${window.location.host}${details_endpoint}/ws`;
+    details_ws=new WebSocket(ws_url);
+
+    details_ws.onmessage=(event)=>{
+        const torrent=JSON.parse(event.data);
+        render_details(torrent);
+    };
+
+    details_ws.onclose=(event)=>{
+        if(deleting) return;
+
+        if(event.code===1008){
+            document.getElementById("detail-name").textContent="Session expired or torrent not found";
+            return;
+        }
+
+        setTimeout(connect_details_ws,1000);
+    };
+}
+
+if(hash) connect_details_ws();
