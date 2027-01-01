@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Torrent details</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="details.js"></script>
+    <link rel="icon" href="favicon.ico" type="image/x-icon">
+</head>
+<body>
+    <header class="topbar">
+        <h1><a href="index.html">TorrentServer</a></h1>
+        <a href="index.html" class="back-btn">&lsaquo; Back</a>
+    </header>
+    
+    <main class="container">
+        <section class="details-header">
+            <h2 id="detail-name">Loading...</h2>
+            <div class="torrent-actions">
+                <button type="button" data-action="toggle-pause">Pause</button>
+                <button type="button" data-action="recheck">Recheck</button>
+                <button type="button" data-action="reannounce">Reannounce</button>
+                <button type="button" data-action="delete">Delete</button>
+            </div>
+        </section>
+
+        <section class="detail-progress">
+            <progress id="detail-progress-bar" value="0" max="100"></progress>
+            <span id="detail-progress-text">0%</span>
+        </section>
+
+        <section class="details-grid">
+            <div><strong>Hash:</strong><span id="details-hash">--</span></div>
+            <div><strong>State:</strong><span id="details-state">--</span></div>
+            <div><strong>Save path:</strong><span id="details-save-path">--</span></div>
+            <div><strong>Total size:</strong><span id="details-total-size">--</span></div>
+            <div><strong>Downloaded:</strong><span id="details-downloaded">--</span></div>
+            <div><strong>Uploaded:</strong><span id="details-uploaded">--</span></div>
+            <div><strong>Download speed:</strong><span id="details-download-speed">0 B</span></div>
+            <div><strong>Upload speed:</strong><span id="details-upload-speed">0 B/s</span></div>
+            <div><strong>Peers/Seeds:</strong><span id="details-peers-seeds">--</span></div>
+            <div><strong>ETA:</strong><span id="details-eta">--</span></div>
+        </section>
+
+        <section>
+            <h3>Files</h3>
+            <table class="details-table">
+                <thead>
+                    <tr>
+                        <th>Path</th>
+                        <th>Size</th>
+                        <th>Progress</th>
+                    </tr>
+                </thead>
+                <tbody id="details-files"></tbody>
+            </table>
+        </section>
+
+        <section>
+            <h3>Trackers</h3>
+            <table class="details-table">
+                <thead>
+                    <tr>
+                        <th>URL</th>
+                        <th>Status</th>
+                        <th>Message</th>
+                    </tr>
+                </thead>
+                <tbody id="details-trackers"></tbody>
+            </table>
+        </section>
+    </main>
+</body>
+</html>
